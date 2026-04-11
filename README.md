@@ -79,13 +79,13 @@ Examples:
 * Pull the docker image for the latest Sopel release ([v8.0.4](https://github.com/sopel-irc/sopel/releases/tag/v8.0.4))
 
     ```console
-    $ docker pull azstrait/sopel:latest
+    $ docker pull ghcr.io/azstrait/sopel:latest
     ```
 
 * Start your bot. Specify a name (e.g., `my_first_sopel`) for the container to make subsequent startups and shutdowns easier.
 
     ```console
-    $ docker run --name=my_first_sopel -ti azstrait/sopel
+    $ docker run --name=my_first_sopel -ti ghcr.io/azstrait/sopel
     ```
 
     On the first run, you will be taken through the setup wizard to write the bot's configuration file. See the ["First run" Sopel Wiki entry](https://sopel.chat/tutorials/part-1-installation/#first-run) for more details.
