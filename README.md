@@ -1,10 +1,8 @@
 # Sopel for Docker
 
-[![Docker Stars](https://img.shields.io/docker/stars/sopelirc/sopel?style=flat-square)](https://hub.docker.com/r/sopelirc/sopel)
-[![Docker Pulls](https://img.shields.io/docker/pulls/sopelirc/sopel?style=flat-square)](https://hub.docker.com/r/sopelirc/sopel)
-[![Docker Image Size (latest)](https://img.shields.io/docker/image-size/sopelirc/sopel/latest?label=latest&style=flat-square)](https://hub.docker.com/r/sopelirc/sopel/tags)
-[![Docker Image Size (nightly)](https://img.shields.io/docker/image-size/sopelirc/sopel/nightly?label=nightly&style=flat-square)](https://hub.docker.com/r/sopelirc/sopel/tags)
-[![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/sopel-irc/docker-sopel/docker-publish.yml?branch=master&style=flat-square)](https://github.com/sopel-irc/docker-sopel/actions/workflows/docker-publish.yml)
+[![Docker Image Size (latest)](https://ghcr-badge.egpl.dev/azstrait/sopel/size?color=%2344cc11&tag=latest&label=image+size)](https://github.com/azstrait/docker-sopel/pkgs/container/sopel)
+[![Docker Image Size (nightly)](https://ghcr-badge.egpl.dev/azstrait/sopel/size?color=%2344cc11&tag=nightly&label=image+size)](https://github.com/azstrait/docker-sopel/pkgs/container/sopel)
+[![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/azstrait/docker-sopel/docker-publish.yml?branch=master&style=flat-square)](https://github.com/azstrait/docker-sopel/actions/workflows/docker-publish.yml)
 
 :whale: Officially Unofficial™ Docker container for Sopel, a Python IRC bot
 
@@ -12,8 +10,65 @@
 
 * Sopel Homepage @ [Sopel, The Python IRC Bot](https://sopel.chat)
 * Sopel GitHub @ [sopel-irc/sopel](https://github.com/sopel-irc/sopel)
-* Docker GitHub @ [sopel-irc/docker-sopel](https://github.com/sopel-irc/docker-sopel)
-* Docker Registry @ [sopelirc/sopel](https://hub.docker.com/r/sopelirc/sopel)
+* Original Docker GitHub @ [sopel-irc/docker-sopel](https://github.com/sopel-irc/docker-sopel)
+* Original Docker Registry @ [sopelirc/sopel](https://hub.docker.com/r/sopelirc/sopel)
+
+---
+
+## Supported tags
+
+- Registry/image: `ghcr.io/azstrait/sopel`
+- Multi-arch by default: Any tag without an arch suffix is a multi-platform manifest (`linux/amd64` + `linux/arm64`).
+- Per-arch variants: Append `-amd64` or `-arm64` to pull a specific architecture.
+
+**Tag forms**
+
+1. Versioned (default Python 3.12)
+    - `:<major>`
+    - `:<major>.<minor>`
+    - `:<major>.<minor>.<patch>`
+    - `:latest` (tracks the latest release)
+    - `:nightly` (nightly build from master)
+    
+    Examples:
+    - `ghcr.io/azstrait/sopel:8`
+    - `ghcr.io/azstrait/sopel:8.0`
+    - `ghcr.io/azstrait/sopel:8.0.4`
+    - `ghcr.io/azstrait/sopel:latest`
+    - `ghcr.io/azstrait/sopel:nightly`
+
+2. Python-specific (pin Python version)
+    - `:<version>-py3.8`
+    - `:<version>-py3.9`
+    - `:<version>-py3.10`
+    - `:<version>-py3.11`
+    - `:<version>-py3.12`
+    
+    Notes:
+    `<version>` must be a concrete Sopel version (e.g., `8`, `8.0`, `8.0.4`). `latest`/`nightly` do not have `-pyX` variants.
+
+    Examples:
+    - `ghcr.io/azstrait/sopel:8-py3.9`
+    - `ghcr.io/azstrait/sopel:8.0-py3.10`
+    - `ghcr.io/azstrait/sopel:8.0.4-py3.11`
+
+**Architecture-specific tags**
+
+Add `-amd64` or `-arm64` to any of the above tags to pull a single-arch image.
+
+Examples:
+    - `ghcr.io/azstrait/sopel:latest-arm64`
+    - `ghcr.io/azstrait/sopel:8-amd64`
+    - `ghcr.io/azstrait/sopel:8-py3.10-arm64`
+    - `ghcr.io/azstrait/sopel:nightly-amd64`
+
+
+**Summary**
+
+- No arch suffix => multi-arch (amd64 + arm64).
+- Add `-amd64` or `-arm64` => single-arch.
+- No `-pyX` => default Python 3.12.
+- Use `-pyX` to pin Python (with a concrete Sopel version).
 
 ---
 
@@ -24,13 +79,13 @@
 * Pull the docker image for the latest Sopel release ([v8.0.4](https://github.com/sopel-irc/sopel/releases/tag/v8.0.4))
 
     ```console
-    $ docker pull sopelirc/sopel:latest
+    $ docker pull azstrait/sopel:latest
     ```
 
 * Start your bot. Specify a name (e.g., `my_first_sopel`) for the container to make subsequent startups and shutdowns easier.
 
     ```console
-    $ docker run --name=my_first_sopel -ti sopelirc/sopel
+    $ docker run --name=my_first_sopel -ti azstrait/sopel
     ```
 
     On the first run, you will be taken through the setup wizard to write the bot's configuration file. See the ["First run" Sopel Wiki entry](https://sopel.chat/tutorials/part-1-installation/#first-run) for more details.
