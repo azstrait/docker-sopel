@@ -8,9 +8,9 @@ on:
   schedule:
     - cron: "0 0 * * *" # Nightly build
   pull_request:
-    branches: [ master ]
+    branches: [master]
   push:
-    branches: [ master ]
+    branches: [master]
 
   workflow_dispatch:
 
@@ -28,7 +28,7 @@ jobs:
       fail-fast: true
       matrix:
         python_images: ["3.8", "3.9", "3.10", "3.11", "3.12"]
-        arch: ["amd64","arm64"]
+        arch: ["amd64", "arm64"]
     # The type of runner that the job will run on
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-22.04-arm64' || 'ubuntu-latest' }}
 
@@ -56,7 +56,7 @@ jobs:
         with:
           version-source: file
           version-file: Dockerfile
-          version-file-extraction-pattern: '(?<=SOPEL_BRANCH=v).+'
+          version-file-extraction-pattern: "(?<=SOPEL_BRANCH=v).+"
 
       - name: Inspect Version
         id: tags
@@ -140,9 +140,9 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        python_images: ["3.8","3.9","3.10","3.11","3.12"]
-    # Skip on PRs; on schedule only do default_python
-    if: github.event_name != 'pull_request' && (github.event_name != 'schedule' || matrix.python_images == env.default_python)
+        python_images: ["3.8", "3.9", "3.10", "3.11", "3.12"]
+    # Skip on PRs
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -153,13 +153,15 @@ jobs:
           install: true
 
       - name: Generate versions
+        if: github.event_name != 'schedule' || matrix.python_images == env.default_python
         uses: HardNorth/github-version-generate@v1.4.0
         with:
           version-source: file
           version-file: Dockerfile
-          version-file-extraction-pattern: '(?<=SOPEL_BRANCH=v).+'
+          version-file-extraction-pattern: "(?<=SOPEL_BRANCH=v).+"
 
       - name: Compute base tags
+        if: github.event_name != 'schedule' || matrix.python_images == env.default_python
         id: tags
         env:
           PYTHON_TAG: ${{ matrix.python_images }}
@@ -176,6 +178,7 @@ jobs:
           echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
 
       - name: Login to GHCR
+        if: github.event_name != 'schedule' || matrix.python_images == env.default_python
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -183,6 +186,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create multi-arch manifests
+        if: github.event_name != 'schedule' || matrix.python_images == env.default_python
         run: |
           IFS=',' read -ra arr <<< "${{ steps.tags.outputs.tags }}"
           for t in "${arr[@]}"; do
@@ -191,6 +195,7 @@ jobs:
           done
 
       - name: Inspect first manifest (debug)
+        if: github.event_name != 'schedule' || matrix.python_images == env.default_python
         run: |
           t="${{ steps.tags.outputs.tags }}"
           t="${t%%,*}"
