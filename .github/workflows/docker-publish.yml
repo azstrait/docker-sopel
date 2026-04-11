@@ -21,7 +21,7 @@ env:
 # A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
   build_single_arch:
-    name: Build and push single-arch images
+    name: Single-arch images
     permissions:
       contents: read
       packages: write
@@ -34,7 +34,7 @@ jobs:
         python_images: ["3.8", "3.9", "3.10", "3.11", "3.12"]
         arch: ["amd64", "arm64"]
     # The type of runner that the job will run on
-    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-22.04-arm64' || 'ubuntu-latest' }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
 
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
@@ -134,7 +134,7 @@ jobs:
           tags: ${{ steps.tags.outputs.arch_tags }}
 
   publish_manifests:
-    name: Publish multi-arch manifests
+    name: Multi-arch manifests
     needs: build_single_arch
     permissions:
       contents: read
