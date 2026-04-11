@@ -8,16 +8,19 @@ on:
   schedule:
     - cron: "0 0 * * *" # Nightly build
   pull_request:
-    branches: [master]
+    branches: [ master ]
   push:
-    branches: [master]
+    branches: [ master ]
 
   workflow_dispatch:
 
 # A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
-  build_and_push:
-    name: Build, tag, and push images
+  build_single_arch:
+    name: Build and push single-arch images
+    permissions:
+      contents: read
+      packages: write
     env:
       default_python: "3.12"
 
@@ -25,18 +28,14 @@ jobs:
       fail-fast: true
       matrix:
         python_images: ["3.8", "3.9", "3.10", "3.11", "3.12"]
+        arch: ["amd64","arm64"]
     # The type of runner that the job will run on
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-22.04-arm64' || 'ubuntu-latest' }}
 
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
       # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
       - uses: actions/checkout@v6
-
-      - name: Set up QEMU (for cross-arch builds)
-        uses: docker/setup-qemu-action@v3
-        with:
-          platforms: arm64
 
       - name: Set up Docker Buildx
         id: buildx
@@ -57,7 +56,7 @@ jobs:
         with:
           version-source: file
           version-file: Dockerfile
-          version-file-extraction-pattern: "(?<=SOPEL_BRANCH=v).+"
+          version-file-extraction-pattern: '(?<=SOPEL_BRANCH=v).+'
 
       - name: Inspect Version
         id: tags
@@ -65,24 +64,46 @@ jobs:
           PYTHON_TAG: ${{ matrix.python_images }}
           IMAGE: ${{ secrets.DOCKER_SOPEL_IMAGE_NAME }}
           version: ${{ env.RELEASE_VERSION }}
+          ARCH: ${{ matrix.arch }}
         run: |
-          if [ "${{ github.event_name }}" == "pull_request" ]; then IMAGE="sopel"; fi
+          # Base image name: use local "sopel" on PRs, GHCR for push/schedule/dispatch
+          if [ "${{ github.event_name }}" == "pull_request" ]; then
+            IMAGE="sopel"
+          else
+            IMAGE="ghcr.io/${IMAGE}"
+          fi
+
+          # Base (multi-arch) tags
           TAGS="${IMAGE}:${version}-py${PYTHON_TAG},${IMAGE}:${version%.*}-py${PYTHON_TAG},${IMAGE}:${version%.*.*}-py${PYTHON_TAG}"
           if [[ "x${{ matrix.python_images }}" == "x${{ env.default_python }}" ]] && [[ "${{ github.event_name }}" == "push" || "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             TAGS="${TAGS},${IMAGE}:${version},${IMAGE}:${version%.*},${IMAGE}:${version%.*.*},${IMAGE}:latest"
           elif [[ "${{ github.event_name }}" == "schedule" ]]; then
             TAGS="${IMAGE}:nightly"
           fi
-          echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
 
-      - name: Login to Docker Hub
+          # Arch suffix
+          if [ "$ARCH" = "amd64" ]; then SUFFIX="-amd64"; else SUFFIX="-arm64"; fi
+
+          # Arch-suffixed (single-arch) tags
+          IFS=',' read -ra arr <<< "$TAGS"
+          ARCH_TAGS=""
+          for t in "${arr[@]}"; do
+            t_arch="${t}${SUFFIX}"
+            if [ -z "$ARCH_TAGS" ]; then ARCH_TAGS="$t_arch"; else ARCH_TAGS="$ARCH_TAGS,$t_arch"; fi
+          done
+
+          echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
+          echo "arch_tags=${ARCH_TAGS}" >> "$GITHUB_OUTPUT"
+
+      - name: Login to GHCR
         uses: docker/login-action@v4
         if: github.event_name != 'pull_request'
         with:
-          username: ${{ secrets.DOCKER_HUB_USERNAME }}
-          password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build SOPEL for ${{ matrix.python_images }}
+      - name: Build SOPEL for ${{ matrix.python_images }} (${{ matrix.arch }})
         uses: docker/build-push-action@v7
         if: github.event_name != 'schedule'
         with:
@@ -90,11 +111,11 @@ jobs:
           context: .
           file: ./Dockerfile
           build-args: PYTHON_TAG=${{ matrix.python_images }}-alpine
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/${{ matrix.arch }}
           push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.tags.outputs.tags }}
+          tags: ${{ steps.tags.outputs.arch_tags }}
 
-      - name: Build Nightly SOPEL for ${{ matrix.python_images }}
+      - name: Build Nightly SOPEL for ${{ matrix.python_images }} (${{ matrix.arch }})
         uses: docker/build-push-action@v7
         if: github.event_name == 'schedule' && matrix.python_images == env.default_python
         with:
@@ -104,6 +125,73 @@ jobs:
           build-args: |
             PYTHON_TAG=${{ matrix.python_images }}-alpine
             SOPEL_BRANCH=master
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/${{ matrix.arch }}
           push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.tags.outputs.tags }}
+          tags: ${{ steps.tags.outputs.arch_tags }}
+
+  publish_manifests:
+    name: Publish multi-arch manifests
+    needs: build_single_arch
+    permissions:
+      contents: read
+      packages: write
+    env:
+      default_python: "3.12"
+    strategy:
+      fail-fast: true
+      matrix:
+        python_images: ["3.8","3.9","3.10","3.11","3.12"]
+    # Skip on PRs; on schedule only do default_python
+    if: github.event_name != 'pull_request' && (github.event_name != 'schedule' || matrix.python_images == env.default_python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up Docker Buildx (for imagetools)
+        uses: docker/setup-buildx-action@v3
+        with:
+          install: true
+
+      - name: Generate versions
+        uses: HardNorth/github-version-generate@v1.4.0
+        with:
+          version-source: file
+          version-file: Dockerfile
+          version-file-extraction-pattern: '(?<=SOPEL_BRANCH=v).+'
+
+      - name: Compute base tags
+        id: tags
+        env:
+          PYTHON_TAG: ${{ matrix.python_images }}
+          IMAGE: ${{ secrets.DOCKER_SOPEL_IMAGE_NAME }}
+          version: ${{ env.RELEASE_VERSION }}
+        run: |
+          IMAGE="ghcr.io/${IMAGE}"
+          TAGS="${IMAGE}:${version}-py${PYTHON_TAG},${IMAGE}:${version%.*}-py${PYTHON_TAG},${IMAGE}:${version%.*.*}-py${PYTHON_TAG}"
+          if [[ "x${{ matrix.python_images }}" == "x${{ env.default_python }}" ]] && [[ "${{ github.event_name }}" == "push" || "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            TAGS="${TAGS},${IMAGE}:${version},${IMAGE}:${version%.*},${IMAGE}:${version%.*.*},${IMAGE}:latest"
+          elif [[ "${{ github.event_name }}" == "schedule" ]]; then
+            TAGS="${IMAGE}:nightly"
+          fi
+          echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
+
+      - name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create multi-arch manifests
+        run: |
+          IFS=',' read -ra arr <<< "${{ steps.tags.outputs.tags }}"
+          for t in "${arr[@]}"; do
+            echo "Creating manifest for $t"
+            docker buildx imagetools create -t "$t" "${t}-amd64" "${t}-arm64"
+          done
+
+      - name: Inspect first manifest (debug)
+        run: |
+          t="${{ steps.tags.outputs.tags }}"
+          t="${t%%,*}"
+          docker buildx imagetools inspect "$t"
