@@ -158,7 +158,7 @@ jobs:
 
       - name: Generate versions
         if: github.event_name != 'schedule' || matrix.python_images == env.default_python
-        uses: HardNorth/github-version-generate@v1.4.0
+        uses: HardNorth/github-version-generate@v1.4.1
         with:
           version-source: file
           version-file: Dockerfile
